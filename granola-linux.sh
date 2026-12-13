@@ -149,6 +149,18 @@ cp -r "$WORK/bs3/package.json" "$WORK/bs3/lib" "$WORK/bs3/LICENSE" "$BS3/"
 cp "$WORK/bs3/build/Release/better_sqlite3.node" "$WORK/bs3/build/Release/test_extension.node" \
    "$BS3/build/Release/"
 
+# app.asar's header still lists the bundled module's files, so anything new in
+# 13.x (lib/binding.js, lib/methods/explain.js, ...) is invisible to require()
+# through the app.asar path and the sqlite workers die with
+# "Cannot find module './binding'". Make the asar-listed index.js hop straight
+# to the real files on disk in app.asar.unpacked, where everything resolves.
+cat > "$BS3/lib/index.js" <<'EOF'
+'use strict';
+const p = __dirname.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+module.exports = require(p + '/database.js')(() => require(p + '/../build/Release/better_sqlite3.node'), true);
+module.exports.SqliteError = require(p + '/sqlite-error.js');
+EOF
+
 
 step "Installing launcher and desktop entry"
 
